@@ -359,7 +359,11 @@ export class TodoistSync {
 					changes["labels"] = local.labels;
 				}
 			} else if (key == "due") {
-				if (local.dueDate != saved.due?.date) {
+				if (local.dueString) {
+					if (local.dueString !== saved.due?.string) {
+						changes["dueString"] = local.dueString;
+					}
+				} else if (local.dueDate != saved.due?.date) {
 					changes["dueDate"] = local.dueDate;
 				}
 			} else {

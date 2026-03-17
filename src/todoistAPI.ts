@@ -99,7 +99,11 @@ export class TodoistAPI {
 
 	async addTask(task: TaskObject): Promise<LocalTask> {
 		try {
-			if (task.dueDate) {
+			if (task.dueString) {
+				// Natural language date — let Todoist parse it
+				task.dueDate = null;
+				task.dueDatetime = undefined;
+			} else if (task.dueDate) {
 				const datetime = localDateStringToUTCDatetimeString(
 					task.dueDate,
 				);
@@ -118,6 +122,19 @@ export class TodoistAPI {
 		updatedFields: Partial<TaskObject>,
 	): Promise<LocalTask> {
 		try {
+			if (updatedFields.dueString) {
+				// Natural language date — clear fixed date fields to avoid conflicts
+				delete updatedFields.dueDate;
+				delete updatedFields.dueDatetime;
+			} else if (updatedFields.dueDate) {
+				const datetime = localDateStringToUTCDatetimeString(
+					updatedFields.dueDate,
+				);
+				if (datetime) {
+					updatedFields.dueDatetime = datetime;
+					delete updatedFields.dueDate;
+				}
+			}
 			return await this.api.updateTask(
 				taskId,
 				updatedFields as UpdateTaskArgs,

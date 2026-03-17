@@ -39,6 +39,8 @@ const REGEX = {
 		REMOVE_CHECKBOX_WITH_INDENTATION: new RegExp(`^([ \\t]*)?${LIST_MARKER}\\s+\\[(x|X| )\\]\\s`),
 		REMOVE_TODOIST_LINK: /\[link\]\(.*?\)/,
 	},
+	DUE_STRING: /due::([^\s#\[]+(?:\s+[^\s#\[]+)*?)(?=\s+#|\s+\[|\s*$)/,
+	REMOVE_DUE_STRING: /due::([^\s#\[]+(?:\s+[^\s#\[]+)*?)(?=\s+#|\s+\[|\s*$)/,
 	ALL_TAGS: /#[\w\u4e00-\u9fa5-]+/g,
 	TASK_CHECKBOX_CHECKED: new RegExp(`${LIST_MARKER} \\[(x|X)\\] `),
 	TASK_INDENTATION: new RegExp(`^(\\s{2,}|\\t)${LIST_MARKER}\\s+\\[(x|X| )\\]`),
@@ -68,11 +70,13 @@ export class TaskParser {
 		// Clean out text
 		const cleanedText = this.removeTaskIndentation(args.lineContent);
 
+		const dueString = this.getDueStringFromLineText(cleanedText);
 		const task: TaskObject = {
 			hasParent: false,
 			parentId: null,
 			content: this.getTaskContentFromLineText(cleanedText),
-			dueDate: this.getDueDateFromLineText(cleanedText),
+			dueDate: dueString ? null : this.getDueDateFromLineText(cleanedText),
+			dueString: dueString ?? undefined,
 			labels: this.getAllTagsFromLineText(cleanedText),
 			priority: this.getTaskPriority(cleanedText),
 			isCompleted: this.isTaskCheckboxChecked(cleanedText),
@@ -192,6 +196,10 @@ export class TaskParser {
 		return text.match(REGEX.DUE_DATE)?.[1] ?? null;
 	}
 
+	getDueStringFromLineText(text: string): string | null {
+		return text.match(REGEX.DUE_STRING)?.[1]?.trim() ?? null;
+	}
+
 	getProjectNameFromLineText(text: string): string | null {
 		return text.match(REGEX.PROJECT_NAME)?.[1] ?? null;
 	}
@@ -207,6 +215,7 @@ export class TaskParser {
 			.replace(REGEX.TASK_CONTENT.REMOVE_PRIORITY, " ") //priority 前后必须都有空格，
 			.replace(REGEX.TASK_CONTENT.REMOVE_TAGS, "")
 			.replace(REGEX.TASK_CONTENT.REMOVE_DATE, "")
+			.replace(REGEX.REMOVE_DUE_STRING, "")
 			.replace(REGEX.TASK_CONTENT.REMOVE_CHECKBOX, "")
 			.replace(REGEX.TASK_CONTENT.REMOVE_CHECKBOX_WITH_INDENTATION, "")
 			.replace(REGEX.TASK_CONTENT.REMOVE_SPACE, "");
