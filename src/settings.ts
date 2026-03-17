@@ -13,7 +13,8 @@ type SettingGroupLike = {
 
 export interface TodoistianSettings {
 	initialized: boolean;
-	todoistAPIToken: string;
+	/** @deprecated Migrated to SecretStorage. Kept for backward-compatible migration. */
+	todoistAPIToken?: string;
 	apiInitialized: boolean;
 	defaultProjectName: string;
 	defaultProjectId: string;
@@ -25,6 +26,7 @@ export interface TodoistianSettings {
 	debugMode: boolean;
 	useAppURI: boolean;
 	caseInsensitiveTagMatching: boolean;
+	todoistTag: string;
 	lastSyncTime: number;
 }
 
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: TodoistianSettings = {
 	debugMode: false,
 	useAppURI: true,
 	caseInsensitiveTagMatching: false,
+	todoistTag: "#todoist",
 	lastSyncTime: new Date(
 		new Date().setDate(new Date().getDate() - 7),
 	).getTime(),
@@ -63,6 +66,7 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 		this.addAPIKeySetting(generalGroup);
 		this.addDefaultProjectSetting(generalGroup);
 		this.addCaseInsensitiveTagSetting(generalGroup);
+		this.addTodoistTagSetting(generalGroup);
 		this.addDesktopLinkSetting(generalGroup);
 
 		const syncGroup = this.createSettingGroup("Synchronization");
@@ -139,7 +143,7 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 				.setName("Full vault synchronization")
 				.setDesc(
 					// eslint-disable-next-line obsidianmd/ui/sentence-case
-					"Enable to synchronize all tasks in the vault, regardless of the #todoist tag.",
+					"Enable to synchronize all tasks in the vault, regardless of the task detection tag.",
 				)
 				.addToggle((component) =>
 					component
@@ -187,11 +191,10 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 				.addText((text) =>
 					text
 						.setPlaceholder("API key")
-						.setValue(this.plugin.settings.todoistAPIToken)
+						.setValue(this.plugin.getApiToken())
 						.onChange(async (value) => {
-							this.plugin.settings.todoistAPIToken = value;
+							this.plugin.setApiToken(value);
 							this.plugin.settings.apiInitialized = false;
-							//
 						}),
 				)
 				.addExtraButton((button) => {
@@ -249,6 +252,28 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 						.onChange((value) => {
 							this.plugin.settings.caseInsensitiveTagMatching =
 								value;
+							void this.plugin.saveSettings();
+						}),
+				);
+		});
+	}
+
+	private addTodoistTagSetting(group: SettingGroupLike) {
+		group.addSetting((setting) => {
+			setting
+				.setName("Task detection tag")
+				.setDesc(
+					"The hashtag used to mark tasks for Todoist sync (e.g. #todoist, #todo). Must start with #.",
+				)
+				.addText((text) =>
+					text
+						.setPlaceholder("#todoist")
+						.setValue(this.plugin.settings.todoistTag)
+						.onChange(async (value) => {
+							const tag = value.startsWith("#")
+								? value
+								: `#${value}`;
+							this.plugin.settings.todoistTag = tag;
 							void this.plugin.saveSettings();
 						}),
 				);

@@ -45,17 +45,23 @@ export default class Todoistian extends Plugin {
 		// This adds a settings tab so the user can configure various aspects of the plugin
 		this.addSettingTab(new ObsidianistSettingTab(this.app, this));
 
-		await this.initializePlugin();
-		if (!this.settings.apiInitialized) {
-			// Some error happened during initialization, stop loading the plugin
-			console.error(
-				`Plugin initialization failed, stopping plugin load.`,
-			);
-			new Notice(
-				`Plugin initialization failed, please check logs and try again.`,
-			);
-			return;
-		}
+		this.app.workspace.onLayoutReady(async () => {
+			await this.migrateApiToken();
+			await this.initializePlugin();
+			if (!this.settings.apiInitialized) {
+				console.error(
+					`Plugin initialization failed, stopping plugin load.`,
+				);
+				new Notice(
+					`Plugin initialization failed, please check logs and try again.`,
+				);
+				return;
+			}
+			this.onPluginReady();
+		});
+	}
+
+	private onPluginReady(): void {
 
 		//lastLine 对象 {path:line}保存在lastLines map中
 		this.lastLines = new Map();
@@ -260,6 +266,8 @@ export default class Todoistian extends Plugin {
 		void this.saveSettings();
 	}
 
+	private static readonly SECRET_ID = "todoist-api-token";
+
 	async loadSettings(): Promise<boolean> {
 		try {
 			const data =
@@ -274,6 +282,27 @@ export default class Todoistian extends Plugin {
 			console.error("Failed to load settings:", error);
 			return false;
 		}
+	}
+
+	/** Migrate API token from plain-text settings to SecretStorage (one-time). */
+	private async migrateApiToken(): Promise<void> {
+		if (this.settings.todoistAPIToken) {
+			this.app.secretStorage.setSecret(
+				Todoistian.SECRET_ID,
+				this.settings.todoistAPIToken,
+			);
+			this.settings.todoistAPIToken = "";
+			await this.saveSettings();
+			console.debug("Migrated API token to SecretStorage");
+		}
+	}
+
+	getApiToken(): string {
+		return this.app.secretStorage.getSecret(Todoistian.SECRET_ID) ?? "";
+	}
+
+	setApiToken(token: string): void {
+		this.app.secretStorage.setSecret(Todoistian.SECRET_ID, token);
 	}
 
 	async saveSettings(): Promise<void> {
@@ -304,7 +333,7 @@ export default class Todoistian extends Plugin {
 	 * @returns boolean
 	 */
 	async initializePlugin(): Promise<void> {
-		if (!this.settings.todoistAPIToken) {
+		if (!this.getApiToken()) {
 			new Notice("Please enter your Todoist API token in the settings.");
 			return;
 		}

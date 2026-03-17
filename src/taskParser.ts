@@ -2,33 +2,37 @@ import { App } from "obsidian";
 import Todoistian from "../main";
 import TaskObject, { LineArguments, LocalTask } from "./interfaces";
 
-const keywords = {
-	TODOIST_TAG: "#todoist",
-	DUE_DATE: "🗓️|📅|📆|🗓",
-};
+const DUE_DATE_PATTERN = "🗓️|📅|📆|🗓";
 
 // Matches bullet markers (- or *) and numbered list markers (1. 2. etc.)
 const LIST_MARKER = `(?:-|\\*|\\d+\\.)`;
 
-const REGEX = {
-	TODOIST_TAG: new RegExp(
-		`^[\\s]*${LIST_MARKER} \\[[x ]\\] [\\s\\S]*${keywords.TODOIST_TAG}[\\s\\S]*$`,
+function escapeRegex(str: string): string {
+	return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildTodoistTagRegex(tag: string): RegExp {
+	return new RegExp(
+		`^[\\s]*${LIST_MARKER} \\[[x ]\\] [\\s\\S]*${escapeRegex(tag)}[\\s\\S]*$`,
 		"i",
-	),
+	);
+}
+
+const REGEX = {
 	TODOIST_ID: /\[todoist_id::\s*\w+\]/,
 	TODOIST_ID_NUM: /\[todoist_id::\s*(.*?)\]/,
 	TODOIST_LINK: /\[link\]\(.*?\)/,
 	DUE_DATE_WITH_EMOJ: new RegExp(
-		`(${keywords.DUE_DATE})\\s?\\d{4}-\\d{2}-\\d{2}`,
+		`(${DUE_DATE_PATTERN})\\s?\\d{4}-\\d{2}-\\d{2}`,
 	),
-	DUE_DATE: new RegExp(`(?:${keywords.DUE_DATE})\\s?(\\d{4}-\\d{2}-\\d{2})`),
+	DUE_DATE: new RegExp(`(?:${DUE_DATE_PATTERN})\\s?(\\d{4}-\\d{2}-\\d{2})`),
 	PROJECT_NAME: /\[project::\s*(.*?)\]/,
 	TASK_CONTENT: {
 		REMOVE_PRIORITY: /\s!!([1-4])\s/,
 		REMOVE_TAGS: /(^|\s)(#[a-zA-Z\d\u4e00-\u9fa5-]+)/g,
 		REMOVE_SPACE: /^\s+|\s+$/g,
 		REMOVE_DATE: new RegExp(
-			`(${keywords.DUE_DATE})\\s?\\d{4}-\\d{2}-\\d{2}`,
+			`(${DUE_DATE_PATTERN})\\s?\\d{4}-\\d{2}-\\d{2}`,
 		),
 		REMOVE_INLINE_METADATA: /%%\[\w+::\s*\w+\]%%/,
 		REMOVE_CHECKBOX: new RegExp(`^${LIST_MARKER}\\s+\\[(x|X| )\\]\\s`),
@@ -173,7 +177,7 @@ export class TaskParser {
 	 * @returns boolean
 	 */
 	hasTodoistTag(text: string): boolean {
-		return REGEX.TODOIST_TAG.test(text);
+		return buildTodoistTagRegex(this.plugin.settings.todoistTag).test(text);
 	}
 
 	hasTodoistId(text: string): boolean {
@@ -338,7 +342,8 @@ export class TaskParser {
 
 	//在linetext中插入日期
 	insertDueDateBeforeTodoist(text: string, dueDate: string): string {
-		const regex = new RegExp(`(${keywords.TODOIST_TAG})`);
+		const tag = escapeRegex(this.plugin.settings.todoistTag);
+		const regex = new RegExp(`(${tag})`);
 		return text.replace(regex, `📅 ${dueDate} $1`);
 	}
 
@@ -408,7 +413,7 @@ export class TaskParser {
 	}
 
 	addTodoistTag(str: string): string {
-		return str + ` ${keywords.TODOIST_TAG}`;
+		return str + ` ${this.plugin.settings.todoistTag}`;
 	}
 
 	getObsidianUrlFromFilepath(filepath: string): string {
@@ -420,7 +425,7 @@ export class TaskParser {
 	}
 
 	addTodoistLink(linetext: string, todoistLink: string): string {
-		const regex = new RegExp(`${keywords.TODOIST_TAG}`, "g");
+		const regex = new RegExp(`${escapeRegex(this.plugin.settings.todoistTag)}`, "g");
 		return linetext.replace(regex, todoistLink + " " + "$&");
 	}
 

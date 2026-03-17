@@ -27,7 +27,7 @@ export class TodoistAPI {
 
 	initializeAPI(): DoistApi {
 		// Initialize API and return it
-		const token = this.plugin.settings.todoistAPIToken;
+		const token = this.plugin.getApiToken();
 		return new DoistApi(token);
 	}
 
