@@ -27,6 +27,7 @@ export interface TodoistianSettings {
 	useAppURI: boolean;
 	caseInsensitiveTagMatching: boolean;
 	todoistTag: string;
+	removeTagAfterSync: boolean;
 	lastSyncTime: number;
 }
 
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: TodoistianSettings = {
 	useAppURI: true,
 	caseInsensitiveTagMatching: false,
 	todoistTag: "#todoist",
+	removeTagAfterSync: false,
 	lastSyncTime: new Date(
 		new Date().setDate(new Date().getDate() - 7),
 	).getTime(),
@@ -67,6 +69,7 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 		this.addDefaultProjectSetting(generalGroup);
 		this.addCaseInsensitiveTagSetting(generalGroup);
 		this.addTodoistTagSetting(generalGroup);
+		this.addRemoveTagAfterSyncSetting(generalGroup);
 		this.addDesktopLinkSetting(generalGroup);
 
 		const syncGroup = this.createSettingGroup("Synchronization");
@@ -274,6 +277,24 @@ export class ObsidianistSettingTab extends PluginSettingTab {
 								? value
 								: `#${value}`;
 							this.plugin.settings.todoistTag = tag;
+							void this.plugin.saveSettings();
+						}),
+				);
+		});
+	}
+
+	private addRemoveTagAfterSyncSetting(group: SettingGroupLike) {
+		group.addSetting((setting) => {
+			setting
+				.setName("Remove tag after sync")
+				.setDesc(
+					"Remove the task detection tag from tasks after they are synced to Todoist. The tag is only needed to identify new tasks.",
+				)
+				.addToggle((component) =>
+					component
+						.setValue(this.plugin.settings.removeTagAfterSync)
+						.onChange((value) => {
+							this.plugin.settings.removeTagAfterSync = value;
 							void this.plugin.saveSettings();
 						}),
 				);

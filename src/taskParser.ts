@@ -352,8 +352,16 @@ export class TaskParser {
 	//在linetext中插入日期
 	insertDueDateBeforeTodoist(text: string, dueDate: string): string {
 		const tag = escapeRegex(this.plugin.settings.todoistTag);
-		const regex = new RegExp(`(${tag})`);
-		return text.replace(regex, `📅 ${dueDate} $1`);
+		const tagRegex = new RegExp(`(${tag})`);
+		if (tagRegex.test(text)) {
+			return text.replace(tagRegex, `📅 ${dueDate} $1`);
+		}
+		// No tag present (removeTagAfterSync mode) - insert before link or ID metadata
+		const linkRegex = /(\[link\]\(.*?\))/;
+		if (linkRegex.test(text)) {
+			return text.replace(linkRegex, `📅 ${dueDate} $1`);
+		}
+		return text.replace(/(%%\[todoist_id::)/, `📅 ${dueDate} $1`);
 	}
 
 	ISOStringToLocalDateString(utcTimeString: string) {
@@ -425,6 +433,11 @@ export class TaskParser {
 		return str + ` ${this.plugin.settings.todoistTag}`;
 	}
 
+	removeTodoistTag(str: string): string {
+		const tag = escapeRegex(this.plugin.settings.todoistTag);
+		return str.replace(new RegExp(`\\s*${tag}`, "i"), "");
+	}
+
 	getObsidianUrlFromFilepath(filepath: string): string {
 		const url = encodeURI(
 			`obsidian://open?vault=${this.app.vault.getName()}&file=${filepath}`,
@@ -434,8 +447,16 @@ export class TaskParser {
 	}
 
 	addTodoistLink(linetext: string, todoistLink: string): string {
-		const regex = new RegExp(`${escapeRegex(this.plugin.settings.todoistTag)}`, "g");
-		return linetext.replace(regex, todoistLink + " " + "$&");
+		const tagPattern = escapeRegex(this.plugin.settings.todoistTag);
+		const tagRegex = new RegExp(tagPattern, "gi");
+		if (tagRegex.test(linetext)) {
+			return linetext.replace(
+				new RegExp(tagPattern, "g"),
+				todoistLink + " " + "$&",
+			);
+		}
+		// No tag present (removeTagAfterSync mode) - insert before ID metadata
+		return linetext.replace(/(%%\[todoist_id::)/, todoistLink + " $1");
 	}
 
 	hasTodoistLink(lineText: string): boolean {

@@ -143,7 +143,10 @@ export class TodoistSync {
 			await this.plugin.saveSettings();
 
 			// Insert the Todoist ID and link back to the task in the file
-			const text_with_out_link = `${linetxt} %%[todoist_id:: ${newTask.id}]%%`;
+			let text_with_out_link = `${linetxt} %%[todoist_id:: ${newTask.id}]%%`;
+			if (this.plugin.settings.removeTagAfterSync) {
+				text_with_out_link = this.taskParser.removeTodoistTag(text_with_out_link);
+			}
 			const link = this.plugin.settings.useAppURI
 				? `[link](todoist://task?id=${newTask.id})`
 				: `[link](${newTask.url})`;
@@ -247,8 +250,12 @@ export class TodoistSync {
 			}
 			await this.plugin.saveSettings();
 
+			let lineWithId = `${line} %%[todoist_id:: ${todoist_id}]%%`;
+			if (this.plugin.settings.removeTagAfterSync) {
+				lineWithId = this.taskParser.removeTodoistTag(lineWithId);
+			}
 			lines[lineIndex] = this.taskParser.addTodoistLink(
-				`${line} %%[todoist_id:: ${todoist_id}]%%`,
+				lineWithId,
 				`[link](${newTask.url})`,
 			);
 			frontMatter.todoistCount = (frontMatter.todoistCount ?? 0) + 1;
@@ -293,10 +300,11 @@ export class TodoistSync {
 			void this.plugin.saveSettings();
 		}
 
-		// Provided line has the tag & todoist ID
+		// Provided line has the todoist ID (and tag, unless removed after sync)
 		if (
 			this.taskParser.hasTodoistId(args.lineContent) &&
-			this.taskParser.hasTodoistTag(args.lineContent)
+			(this.taskParser.hasTodoistTag(args.lineContent) ||
+				this.plugin.settings.removeTagAfterSync)
 		) {
 			const task = this.taskParser.convertLineToTask(args);
 
@@ -390,7 +398,8 @@ export class TodoistSync {
 				const line = lines[i];
 				if (
 					this.taskParser.hasTodoistId(line) &&
-					this.taskParser.hasTodoistTag(line)
+					(this.taskParser.hasTodoistTag(line) ||
+						this.plugin.settings.removeTagAfterSync)
 				) {
 					try {
 						await this.lineModifiedTaskCheck({

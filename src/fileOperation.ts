@@ -34,7 +34,8 @@ export class FileOperation {
 						const line = lines[i];
 						if (
 							line.includes(taskId) &&
-							this.plugin.taskParser.hasTodoistTag(line)
+							(this.plugin.taskParser.hasTodoistTag(line) ||
+								this.plugin.settings.removeTagAfterSync)
 						) {
 							lines[i] = line.replace("[ ]", "[x]");
 							modified = true;
@@ -86,7 +87,8 @@ export class FileOperation {
 						const line = lines[i];
 						if (
 							line.includes(taskId) &&
-							this.plugin.taskParser.hasTodoistTag(line)
+							(this.plugin.taskParser.hasTodoistTag(line) ||
+								this.plugin.settings.removeTagAfterSync)
 						) {
 							lines[i] = line.replace(/- \[([xX])\]/g, "- [ ]");
 							modified = true;
@@ -163,9 +165,10 @@ export class FileOperation {
 
 		for (let i = 0; i < lines.length; i++) {
 			const line = lines[i];
+			if (!this.plugin.taskParser.hasTodoistId(line)) continue;
 			if (
-				!this.plugin.taskParser.hasTodoistId(line) ||
-				!this.plugin.taskParser.hasTodoistTag(line)
+				!this.plugin.taskParser.hasTodoistTag(line) &&
+				!this.plugin.settings.removeTagAfterSync
 			)
 				continue;
 			if (this.plugin.taskParser.hasTodoistLink(line)) continue;
@@ -202,7 +205,8 @@ export class FileOperation {
 			const line = lines[i];
 			if (
 				line.includes(evt.objectId) &&
-				this.plugin.taskParser.hasTodoistTag(line)
+				(this.plugin.taskParser.hasTodoistTag(line) ||
+					this.plugin.settings.removeTagAfterSync)
 			) {
 				const oldTaskContent =
 					this.plugin.taskParser.getTaskContentFromLineText(line);
@@ -240,7 +244,8 @@ export class FileOperation {
 			const line = lines[i];
 			if (
 				!line.includes(evt.objectId) ||
-				!this.plugin.taskParser.hasTodoistTag(line)
+				(!this.plugin.taskParser.hasTodoistTag(line) &&
+					!this.plugin.settings.removeTagAfterSync)
 			)
 				continue;
 
@@ -295,7 +300,8 @@ export class FileOperation {
 			const line = lines[i];
 			if (
 				line.includes(taskId) &&
-				this.plugin.taskParser.hasTodoistTag(line)
+				(this.plugin.taskParser.hasTodoistTag(line) ||
+					this.plugin.settings.removeTagAfterSync)
 			) {
 				const indent = "\t".repeat(
 					line.length - line.trimStart().length + 1,
